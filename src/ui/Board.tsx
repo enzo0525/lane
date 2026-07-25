@@ -62,7 +62,7 @@ export function Board() {
                 {l.intervention.label}
               </td>
               <td style={{ color: "#8b9bb0" }}>{l.intervention.group}</td>
-              <td className={l.deltaAvgWait < 0 ? "good" : "bad"}>
+              <td className={l.measurable ? (l.deltaAvgWait < 0 ? "good" : "bad") : undefined}>
                 {l.measurable ? fmt(l.deltaAvgWait) : "—"}
               </td>
               <td style={{ color: "#8b9bb0" }}>
@@ -80,7 +80,10 @@ export function Board() {
                 {!l.measurable && l.intervention.kind === "reportingOnly"
                   ? "changes no queue dynamics"
                   : null}
-                {!l.measurable && l.intervention.kind === "modeled" ? "no measurable effect" : null}
+                {!l.measurable &&
+                (l.intervention.kind === "modeled" || l.intervention.kind === "policyModeled")
+                  ? "no measurable effect"
+                  : null}
                 {l.dependsOnEstimate ? <span className="est">rests on an estimate</span> : null}
               </td>
             </tr>
