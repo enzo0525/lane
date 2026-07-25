@@ -1,0 +1,121 @@
+:root {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: #0b0e13;
+  color: #e6edf5;
+  font:
+    14px ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+.wrap {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.tabs button {
+  background: #141a22;
+  border: 1px solid #24303d;
+  color: #8b9bb0;
+  border-radius: 8px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+.tabs button[aria-selected="true"] {
+  background: #1d3a2a;
+  border-color: #2f6b47;
+  color: #7ee081;
+}
+.panel {
+  background: #0f1319;
+  border: 1px solid #1e2731;
+  border-radius: 12px;
+  padding: 16px;
+}
+.panel canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.kpi {
+  background: #141a22;
+  border: 1px solid #1e2731;
+  border-radius: 8px;
+  padding: 9px 11px;
+}
+.kpi .k {
+  font-size: 10px;
+  color: #6b7a8d;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.kpi .vs {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 5px;
+  font:
+    600 16px ui-monospace,
+    monospace;
+}
+.bad {
+  color: #ff8fa3;
+}
+.good {
+  color: #7ee081;
+}
+.arrow {
+  color: #41505f;
+  font-size: 12px;
+}
+.sliders {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 22px;
+  margin-top: 16px;
+}
+.slider label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #8b9bb0;
+}
+.slider input {
+  width: 100%;
+}
+.est {
+  color: #e0a44e;
+  font-size: 10px;
+  border: 1px solid #4d3c1f;
+  background: #302516;
+  border-radius: 99px;
+  padding: 0 6px;
+  margin-left: 6px;
+}
+.mock-button {
+  background: #1d3a2a;
+  border: 1px solid #2f6b47;
+  color: #7ee081;
+  border-radius: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  font: inherit;
+}
+.mock-button[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
