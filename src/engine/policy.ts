@@ -93,11 +93,11 @@ export const INTERVENTIONS: readonly Intervention[] = [
     id: "kiosks",
     label: "Self-service kiosks",
     group: "Demand",
-    kind: "modeled",
+    kind: "notModeledV1",
     attacks: "Arrivals",
     evidence:
-      "A published DMV discrete-event simulation found kiosks alone gave no significant improvement.",
-    diff: { kiosks: 4 },
+      "A published DMV discrete-event simulation found kiosks alone gave no significant improvement. Not modeled in v1: kiosk diversion would need an adoption rate with no published source.",
+    diff: {},
   },
   {
     id: "mail-fulfillment",

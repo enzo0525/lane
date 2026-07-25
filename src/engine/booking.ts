@@ -51,12 +51,13 @@ export function runBooking(
   const bookings: Booking[] = [];
   const queue = [...seeking];
 
-  // Brokers take the earliest slots first — that is the whole point of sniping.
+  // Brokers take the earliest slots first — sniping the front of the day is the
+  // point. They hold the slot without a real person behind it: the applicant who
+  // could not book is not removed from the day, they fall through to the walk-in
+  // pool, which is exactly how scalping produces the pre-dawn line.
   for (let i = 0; i < scalpedSlots; i++) {
-    const holder = queue.shift();
-    if (!holder) break;
     bookings.push({
-      applicantId: holder.id,
+      applicantId: `broker-${i}`,
       slotMinute: slotMinute(i),
       isScalperHeld: true,
       willArrive: false,

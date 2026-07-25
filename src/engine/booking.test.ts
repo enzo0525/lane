@@ -23,7 +23,9 @@ describe("runBooking", () => {
 
   it("accounts for every applicant exactly once", () => {
     const r = runBooking(people, FLORIDA_TODAY, cal, makeRng(3));
-    const booked = new Set(r.bookings.map((b) => b.applicantId));
+    // Broker-held slots carry a synthetic id, not a real applicant — only genuine
+    // bookings plus walk-ins should account for the actual population.
+    const booked = new Set(r.bookings.filter((b) => !b.isScalperHeld).map((b) => b.applicantId));
     const walking = new Set(r.walkIns.map((a) => a.id));
     expect(booked.size + walking.size).toBe(people.length);
     for (const id of booked) expect(walking.has(id)).toBe(false);
