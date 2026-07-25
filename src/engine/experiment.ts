@@ -23,6 +23,7 @@ export type LeverResult = {
   measurableP90: boolean;
   measurableTurnedAway: boolean;
   measurablePeakLine: boolean;
+  measurableServed: boolean;
   dependsOnEstimate: boolean;
 };
 
@@ -41,7 +42,7 @@ const LEVER_PARAMS: Record<string, Array<keyof Calibration>> = {
   lottery: ["scalperShare", "slotsPerDay"],
   "identity-bound": ["scalperShare", "slotsPerDay"],
   waitlist: ["noShowRate", "slotsPerDay"],
-  reminders: ["noShowRate"],
+  reminders: ["noShowRate", "reminderNoShowMultiplier"],
   deposit: ["noShowRate", "depositNoShowMultiplier"],
   "rolling-release": ["scalperShare"],
   "self-checkin": ["gateMinutes", "deskMinutes"],
@@ -50,7 +51,7 @@ const LEVER_PARAMS: Record<string, Array<keyof Calibration>> = {
   "triage-at-booking": ["gateMinutes"],
   prefill: ["preFillMultiplier", "preFillAdoption"],
   paperless: ["paperLoopMinutes"],
-  "skill-routing": [],
+  "skill-routing": ["counters"],
   "cross-trained": ["crossTrainedShare"],
   "tap-to-pay": ["tapToPayMinutes"],
   "offline-checkin": ["outageMinutesPerDay"],
@@ -233,6 +234,7 @@ export function runExperiment(
         measurableP90: false,
         measurableTurnedAway: false,
         measurablePeakLine: false,
+        measurableServed: false,
         dependsOnEstimate,
       };
     }
@@ -248,6 +250,7 @@ export function runExperiment(
       measurableP90: measurableFrom(deltaIqr(runs, baseRuns, (m) => m.p90WaitMinutes)),
       measurableTurnedAway: measurableFrom(deltaIqr(runs, baseRuns, (m) => m.turnedAwayDocs)),
       measurablePeakLine: measurableFrom(deltaIqr(runs, baseRuns, (m) => m.peakOutsideLine)),
+      measurableServed: measurableFrom(deltaIqr(runs, baseRuns, (m) => m.served)),
       dependsOnEstimate,
     };
   });

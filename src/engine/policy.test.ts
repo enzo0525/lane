@@ -51,9 +51,15 @@ describe("INTERVENTIONS", () => {
     // seed (offline-checkin does, whenever the outage falls where the front
     // door is not the binding constraint). A structurally dead lever is
     // identical at every seed, which is what this actually tests for.
+    // Compares whole diffs, not individual keys: cross-trained now bundles
+    // routing with crossTrained, so an inert flag could hide behind a live
+    // sibling. Per-key coverage would need a diff-splitting harness.
     const seeds = [1, 2, 3, 4, 5, 6];
-    for (const iv of INTERVENTIONS) {
-      if (iv.kind !== "modeled" && iv.kind !== "policyModeled") continue;
+    const modeled = INTERVENTIONS.filter(
+      (iv) => iv.kind === "modeled" || iv.kind === "policyModeled",
+    );
+    expect(modeled.length).toBeGreaterThan(0);
+    for (const iv of modeled) {
       const changed = seeds.some((s) => {
         const base = runPolicy(FLORIDA_TODAY, DEFAULT_CALIBRATION, s);
         const next = runPolicy(applyDiffs(FLORIDA_TODAY, [iv.diff]), DEFAULT_CALIBRATION, s);

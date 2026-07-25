@@ -178,7 +178,7 @@ export function Board() {
                   )}
                 </td>
                 <td style={{ color: "#8b9bb0" }}>
-                  {cell(l.measurable, num(l.mean.served - ranking.baseline.served))}
+                  {cell(l.measurableServed, num(l.mean.served - ranking.baseline.served))}
                 </td>
                 <td style={{ color: "#8b9bb0" }}>
                   {!l.measurable && l.intervention.kind === "notModeledV1"
