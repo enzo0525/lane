@@ -17,6 +17,11 @@ export type Calibration = {
   patienceMeanMinutes: number;
   patienceSdMinutes: number;
   outageMinutesPerDay: number;
+  onlineEligibleShare: number;
+  preClearanceRate: number;
+  mailFulfillmentMinutes: number;
+  tapToPayMinutes: number;
+  crossTrainedShare: number;
 };
 
 export const DEFAULT_CALIBRATION: Calibration = {
@@ -38,6 +43,11 @@ export const DEFAULT_CALIBRATION: Calibration = {
   patienceMeanMinutes: 150,
   patienceSdMinutes: 60,
   outageMinutesPerDay: 45,
+  onlineEligibleShare: 0.3,
+  preClearanceRate: 0.85,
+  mailFulfillmentMinutes: 1,
+  tapToPayMinutes: 0.5,
+  crossTrainedShare: 0.5,
 };
 
 export const SOURCES: Record<keyof Calibration, string> = {
@@ -63,6 +73,14 @@ export const SOURCES: Record<keyof Calibration, string> = {
   patienceSdMinutes: "Estimate — spread chosen to produce visible abandonment at long waits",
   outageMinutesPerDay:
     "Polk County: crashes on 12 of 18 business days, May 2026; duration is an estimate",
+  onlineEligibleShare:
+    "Estimate — no published figure for how much FL counter work could move online; sets the entire size of the online-eligible lever",
+  preClearanceRate:
+    "Estimate — Nevada reports fewer incomplete visits after must-start-online but publishes no clearance rate",
+  mailFulfillmentMinutes: "Estimate — counter time saved by not handing over a credential",
+  tapToPayMinutes:
+    "Estimate — Texas DLD ranks card-reader failure third among slow-window causes but gives no duration",
+  crossTrainedShare: "Estimate — share of counters kept general-purpose under skill-based routing",
 };
 
 export const ESTIMATED_KEYS: ReadonlySet<keyof Calibration> = new Set([
@@ -77,4 +95,9 @@ export const ESTIMATED_KEYS: ReadonlySet<keyof Calibration> = new Set([
   "patienceMeanMinutes",
   "patienceSdMinutes",
   "outageMinutesPerDay",
+  "onlineEligibleShare",
+  "preClearanceRate",
+  "mailFulfillmentMinutes",
+  "tapToPayMinutes",
+  "crossTrainedShare",
 ]);

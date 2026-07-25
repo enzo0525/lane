@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CALIBRATION } from "./calibration.js";
+import { runPolicy } from "./experiment.js";
 import { applyDiffs, FLORIDA_TODAY, INTERVENTIONS } from "./policy.js";
 
 describe("INTERVENTIONS", () => {
@@ -37,6 +39,30 @@ describe("INTERVENTIONS", () => {
       if (iv.kind !== "modeled" && iv.kind !== "policyModeled") continue;
       const next = applyDiffs(FLORIDA_TODAY, [iv.diff]);
       expect(next, `${iv.id} is a no-op against the baseline`).not.toEqual(FLORIDA_TODAY);
+    }
+  });
+
+  // A differing Policy object is not evidence of a differing simulation: kiosks,
+  // onsite-checkin and cross-trained each shipped a live-looking diff the engine
+  // never read, and each reported "no measurable effect" from a run in which the
+  // lever was never applied. Only running the day catches that.
+  it("has every modeled intervention change the simulated day", () => {
+    // Several seeds, not one: a live lever can land on exactly zero at a given
+    // seed (offline-checkin does, whenever the outage falls where the front
+    // door is not the binding constraint). A structurally dead lever is
+    // identical at every seed, which is what this actually tests for.
+    const seeds = [1, 2, 3, 4, 5, 6];
+    for (const iv of INTERVENTIONS) {
+      if (iv.kind !== "modeled" && iv.kind !== "policyModeled") continue;
+      const changed = seeds.some((s) => {
+        const base = runPolicy(FLORIDA_TODAY, DEFAULT_CALIBRATION, s);
+        const next = runPolicy(applyDiffs(FLORIDA_TODAY, [iv.diff]), DEFAULT_CALIBRATION, s);
+        return JSON.stringify(next) !== JSON.stringify(base);
+      });
+      expect(
+        changed,
+        `${iv.id} produces a byte-identical day at every seed — the engine ignores its diff`,
+      ).toBe(true);
     }
   });
 

@@ -1,8 +1,8 @@
 import { type Calibration, ESTIMATED_KEYS, SOURCES } from "../engine/calibration.js";
 
-type Range = { key: keyof Calibration; min: number; max: number; step: number };
+export type Range = { key: keyof Calibration; min: number; max: number; step: number };
 
-const RANGES: Range[] = [
+export const RANGES: Range[] = [
   { key: "applicantsPerDay", min: 100, max: 1500, step: 25 },
   { key: "slotsPerDay", min: 0, max: 1000, step: 20 },
   { key: "counters", min: 2, max: 40, step: 1 },
@@ -21,6 +21,11 @@ const RANGES: Range[] = [
   { key: "patienceMeanMinutes", min: 30, max: 400, step: 10 },
   { key: "patienceSdMinutes", min: 10, max: 200, step: 5 },
   { key: "outageMinutesPerDay", min: 0, max: 240, step: 15 },
+  { key: "onlineEligibleShare", min: 0, max: 0.8, step: 0.05 },
+  { key: "preClearanceRate", min: 0, max: 1, step: 0.05 },
+  { key: "mailFulfillmentMinutes", min: 0, max: 5, step: 0.5 },
+  { key: "tapToPayMinutes", min: 0, max: 3, step: 0.1 },
+  { key: "crossTrainedShare", min: 0, max: 1, step: 0.05 },
 ];
 
 export function Controls({

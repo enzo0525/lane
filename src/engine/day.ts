@@ -29,14 +29,14 @@ export function computeServiceMinutes(
   let m = BASE_SERVICE_MINUTES[v.txType];
   if (v.usedPreFill) m *= cal.preFillMultiplier;
   if (!policy.paperlessDocs) m += cal.paperLoopMinutes;
-  if (!policy.tapToPay) m += 0.5;
-  if (policy.mailFulfillment) m -= 1;
+  if (!policy.tapToPay) m += cal.tapToPayMinutes;
+  if (policy.mailFulfillment) m -= cal.mailFulfillmentMinutes;
   return clamp(m * (0.8 + rng() * 0.4), 1, 90);
 }
 
 function makeCounters(policy: Policy, cal: Calibration): Counter[] {
   const all: readonly TxType[] = TX_TYPES;
-  const flex = Math.round(cal.counters * policy.crossTrainedShare);
+  const flex = policy.crossTrained ? Math.round(cal.counters * cal.crossTrainedShare) : 0;
   return Array.from({ length: cal.counters }, (_, id) => {
     if (policy.routing === "fifo" || id < flex) {
       return { id, skills: all, visitId: null, freeAtMinute: 0 };
@@ -69,7 +69,7 @@ export function createDay(
       txType: a.txType,
       // Starting online forces the document check before arrival, so only a
       // small residue still turns up short. (Nevada, Oct 2025.)
-      docsComplete: preClears ? a.docsComplete || rng() < 0.85 : a.docsComplete,
+      docsComplete: preClears ? a.docsComplete || rng() < cal.preClearanceRate : a.docsComplete,
       usedPreFill,
       patienceMinutes: a.patienceMinutes,
       isAppointment,
@@ -215,7 +215,8 @@ export function stepDay(
     });
   }
 
-  // Self-serve check-in still catches documents at the door, just without a clerk.
+  // Self-serve check-in still catches documents at the door, just without a
+  // clerk — but only while the door is actually open and the system is up.
   if (policy.checkinMode === "self_serve" && policy.docCheckAtDoor) {
     for (let i = s.waiting.length - 1; i >= 0; i--) {
       const id = s.waiting[i];

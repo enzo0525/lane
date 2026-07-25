@@ -14,6 +14,17 @@ describe("calibration", () => {
     }
   });
 
+  // The converse of the rule above. Without it a key can be honestly described
+  // as an estimate in its source text and still never reach the UI's marker.
+  it("classifies every parameter whose source says estimate as estimated", () => {
+    for (const key of Object.keys(SOURCES) as Array<keyof typeof DEFAULT_CALIBRATION>) {
+      if (!SOURCES[key].toLowerCase().includes("estimate")) continue;
+      expect(ESTIMATED_KEYS.has(key), `${key} reads as an estimate but is not marked one`).toBe(
+        true,
+      );
+    }
+  });
+
   it("does not mark sourced parameters as estimates", () => {
     expect(ESTIMATED_KEYS.has("noShowRate")).toBe(false);
     expect(ESTIMATED_KEYS.has("preFillMultiplier")).toBe(false);

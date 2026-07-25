@@ -1,6 +1,9 @@
+// Policy says whether a lever is switched on; Calibration says how big it is.
+// Diffs are static objects and cannot read Calibration, so any lever with a
+// tunable magnitude is a flag here and a number there.
 export type Policy = {
   // demand
-  onlineEligibleShare: number;
+  onlineEligible: boolean;
   mustStartOnline: boolean;
   kiosks: number;
   mailFulfillment: boolean;
@@ -21,7 +24,7 @@ export type Policy = {
   preFilledForms: boolean;
   paperlessDocs: boolean;
   routing: "fifo" | "skill_based";
-  crossTrainedShare: number;
+  crossTrained: boolean;
   tapToPay: boolean;
   surgeSaturdays: number;
   // resilience
@@ -30,7 +33,7 @@ export type Policy = {
 };
 
 export const FLORIDA_TODAY: Policy = {
-  onlineEligibleShare: 0,
+  onlineEligible: false,
   mustStartOnline: false,
   kiosks: 0,
   mailFulfillment: false,
@@ -48,7 +51,7 @@ export const FLORIDA_TODAY: Policy = {
   preFilledForms: false,
   paperlessDocs: false,
   routing: "fifo",
-  crossTrainedShare: 0,
+  crossTrained: false,
   tapToPay: false,
   surgeSaturdays: 0,
   offlineCapableCheckin: false,
@@ -77,7 +80,7 @@ export const INTERVENTIONS: readonly Intervention[] = [
     attacks: "Arrivals",
     evidence:
       "FL blocks online renewal every other cycle by policy. Nevada moved 24+ services online.",
-    diff: { onlineEligibleShare: 0.3 },
+    diff: { onlineEligible: true },
   },
   {
     id: "must-start-online",
@@ -255,8 +258,9 @@ export const INTERVENTIONS: readonly Intervention[] = [
     group: "In-office",
     kind: "modeled",
     attacks: "Throughput",
-    evidence: "Nevada credits constantly updating staff allocations for its 42% wait reduction.",
-    diff: { crossTrainedShare: 0.5 },
+    evidence:
+      "Nevada credits constantly updating staff allocations for its 42% wait reduction. Measured on top of skill-based routing: under FIFO every counter already takes every transaction, so cross-training is meaningless there.",
+    diff: { routing: "skill_based", crossTrained: true },
   },
   {
     id: "tap-to-pay",

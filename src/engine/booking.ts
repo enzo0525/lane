@@ -32,12 +32,10 @@ export function runBooking(
   cal: Calibration,
   rng: Rng,
 ): BookingResult {
-  const diverted = Math.round(applicants.length * policy.onlineEligibleShare);
+  const onlineShare = policy.onlineEligible ? cal.onlineEligibleShare : 0;
+  const diverted = Math.round(applicants.length * onlineShare);
   const seeking = applicants.slice(diverted);
-  const slots = Math.min(
-    Math.round(cal.slotsPerDay * (1 - policy.onlineEligibleShare)),
-    seeking.length,
-  );
+  const slots = Math.min(Math.round(cal.slotsPerDay * (1 - onlineShare)), seeking.length);
 
   const capture = brokerCapture(policy, cal);
   const scalpedSlots = Math.round(slots * capture);
