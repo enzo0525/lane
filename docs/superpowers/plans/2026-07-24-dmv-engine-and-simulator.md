@@ -1649,11 +1649,12 @@ import { makeRng } from './rng.js'
 
 const cal = DEFAULT_CALIBRATION
 
-function metricsFor(policy = FLORIDA_TODAY, seed = 1) {
-  const people = generateDemand(makeRng(seed), cal)
-  const booking = runBooking(people, policy, cal, makeRng(seed + 1))
-  const state = runDay(createDay(people, booking, policy, cal, makeRng(seed + 2)), policy, cal, makeRng(seed + 3))
-  return computeMetrics(state, cal)
+function metricsFor(policy = FLORIDA_TODAY, seed = 1, overrides: Partial<typeof cal> = {}) {
+  const c = { ...cal, ...overrides }
+  const people = generateDemand(makeRng(seed), c)
+  const booking = runBooking(people, policy, c, makeRng(seed + 1))
+  const state = runDay(createDay(people, booking, policy, c, makeRng(seed + 2)), policy, c, makeRng(seed + 3))
+  return computeMetrics(state, c)
 }
 
 describe('computeMetrics', () => {
@@ -1670,10 +1671,15 @@ describe('computeMetrics', () => {
     expect(m.p90WaitMinutes).toBeGreaterThanOrEqual(m.avgWaitMinutes)
   })
 
-  it('keeps utilization within [0, 1]', () => {
+  it('falls as the same demand spreads over more counters', () => {
+    // A bounds check on a self-clamping value proves nothing; this relationship
+    // is directional and would break if the formula inverted.
     const m = metricsFor()
-    expect(m.counterUtilization).toBeGreaterThanOrEqual(0)
-    expect(m.counterUtilization).toBeLessThanOrEqual(1)
+    expect(m.counterUtilization).toBeGreaterThan(0)
+    expect(m.counterUtilization).toBeLessThan(1)
+    const few = metricsFor(FLORIDA_TODAY, 30, { counters: 6 })
+    const many = metricsFor(FLORIDA_TODAY, 30, { counters: 24 })
+    expect(many.counterUtilization).toBeLessThan(few.counterUtilization)
   })
 
   it('shows a shorter average wait for the improved policy', () => {
@@ -1733,7 +1739,18 @@ export function computeMetrics(s: DayState, cal: Calibration): Metrics {
   const waits = served.map(waitMinutes).sort((a, b) => a - b)
   const total = waits.reduce((sum, w) => sum + w, 0)
 
-  const serviceTotal = served.reduce((sum, v) => sum + (v.serviceMinutes ?? 0), 0)
+  // Every visit that reached a counter occupies it, including one rejected at
+  // the window for bad documents — reclaiming exactly that time is what the
+  // door document check does, so it must be visible here.
+  const occupied = s.done.filter((v) => v.serviceMinutes !== null)
+  const serviceTotal = occupied.reduce((sum, v) => {
+    const end = v.doneMinute ?? 0
+    const start = end - (v.serviceMinutes ?? 0)
+    // runDay runs past closing so in-flight transactions finish; that overtime
+    // has no capacity in the denominator, so clip to opening hours.
+    const overlap = Math.min(end, cal.closeMinute) - Math.max(start, cal.openMinute)
+    return sum + Math.max(0, overlap)
+  }, 0)
   const capacity = cal.counters * (cal.closeMinute - cal.openMinute)
 
   return {
