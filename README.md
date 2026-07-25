@@ -26,8 +26,9 @@ Node 22 (20.19+ works). No backend, no API keys, no database.
 work per person" or "fewer people" — killing the print/scan/shred loop, letting people pre-fill
 applications, and expanding what can be done online. Not one is queue management.
 
-**The reproducible bundle** is four levers, worth roughly **59 minutes off the average wait**
-(146 → 87 min), with counter throughput rising from ~196 to ~300 people a day at the same staffing:
+**The reproducible bundle** is four levers, worth roughly **59 minutes off the average wait** —
+146 → 87 min, and 198 → 240 people served a day at the same staffing. Re-measured at four
+different seeds the bundle lands between 86 and 89 minutes, a three-minute spread:
 
 | lever | selected at |
 |---|---|
