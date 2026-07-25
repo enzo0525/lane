@@ -217,7 +217,7 @@ export function stepDay(
 
   // Self-serve check-in still catches documents at the door, just without a
   // clerk — but only while the door is actually open and the system is up.
-  if (policy.checkinMode === "self_serve" && policy.docCheckAtDoor) {
+  if (frontOfHouseRuns && policy.checkinMode === "self_serve" && policy.docCheckAtDoor) {
     for (let i = s.waiting.length - 1; i >= 0; i--) {
       const id = s.waiting[i];
       if (id === undefined) continue;
