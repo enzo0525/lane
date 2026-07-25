@@ -43,7 +43,7 @@ export const DEFAULT_CALIBRATION: Calibration = {
 export const SOURCES: Record<keyof Calibration, string> = {
   applicantsPerDay: "Miami Central reported ~700 visits/day (Miami Herald, Apr 2025)",
   slotsPerDay: "Estimate — 60% of daily demand offered as appointments",
-  counters: "Between downtown Miami (8 windows) and Central (33)",
+  counters: "Estimate — interpolated between downtown Miami (8 windows) and Central (33)",
   openMinute: "Typical FL service center hours",
   closeMinute: "Typical FL service center hours",
   noShowRate: "Texas DLD 2023: 2,148,670 of 7,656,059 appointments (27%)",
@@ -66,6 +66,7 @@ export const SOURCES: Record<keyof Calibration, string> = {
 };
 
 export const ESTIMATED_KEYS: ReadonlySet<keyof Calibration> = new Set([
+  "counters",
   "slotsPerDay",
   "scalperShare",
   "docFailRate",
