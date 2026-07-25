@@ -40,10 +40,27 @@ describe("computeMetrics", () => {
     expect(m.p90WaitMinutes).toBeGreaterThanOrEqual(m.avgWaitMinutes);
   });
 
-  it("keeps utilization within [0, 1]", () => {
+  it("keeps utilization strictly between 0 and 1 for the baseline", () => {
     const m = metricsFor();
-    expect(m.counterUtilization).toBeGreaterThanOrEqual(0);
-    expect(m.counterUtilization).toBeLessThanOrEqual(1);
+    expect(m.counterUtilization).toBeGreaterThan(0);
+    expect(m.counterUtilization).toBeLessThan(1);
+  });
+
+  it("spreads the same demand thinner as counters increase", () => {
+    const few = metricsFor(FLORIDA_TODAY, 23);
+
+    const manyCal = { ...cal, counters: cal.counters * 5 };
+    const people = generateDemand(makeRng(23), manyCal);
+    const booking = runBooking(people, FLORIDA_TODAY, manyCal, makeRng(24));
+    const state = runDay(
+      createDay(people, booking, FLORIDA_TODAY, manyCal, makeRng(25)),
+      FLORIDA_TODAY,
+      manyCal,
+      makeRng(26),
+    );
+    const many = computeMetrics(state, manyCal);
+
+    expect(many.counterUtilization).toBeLessThan(few.counterUtilization);
   });
 
   it("shows a shorter average wait for the improved policy", () => {

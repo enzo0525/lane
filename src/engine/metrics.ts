@@ -25,7 +25,18 @@ export function computeMetrics(s: DayState, cal: Calibration): Metrics {
   const waits = served.map(waitMinutes).sort((a, b) => a - b);
   const total = waits.reduce((sum, w) => sum + w, 0);
 
-  const serviceTotal = served.reduce((sum, v) => sum + (v.serviceMinutes ?? 0), 0);
+  // Utilization counts every visit that occupied a counter, not just served
+  // ones: a doc rejection at the counter still burns the transaction time.
+  // runDay ticks past closeMinute so in-flight transactions finish, so each
+  // transaction is clipped to opening hours before summing — otherwise that
+  // overtime has no capacity in the denominator and inflates the ratio.
+  const occupied = s.done.filter((v) => v.serviceMinutes !== null);
+  const serviceTotal = occupied.reduce((sum, v) => {
+    const end = v.doneMinute ?? 0;
+    const start = end - (v.serviceMinutes ?? 0);
+    const overlap = Math.min(end, cal.closeMinute) - Math.max(start, cal.openMinute);
+    return sum + Math.max(0, overlap);
+  }, 0);
   const capacity = cal.counters * (cal.closeMinute - cal.openMinute);
 
   return {
