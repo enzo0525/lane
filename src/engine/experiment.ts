@@ -121,6 +121,97 @@ function replicate(policy: Policy, cal: Calibration, seed: number, reps: number)
   return Array.from({ length: reps }, (_, r) => runPolicy(policy, cal, seed + r * 101));
 }
 
+export type BundleLever = {
+  intervention: Intervention;
+  /** How many of the seeds greedily selected this lever. */
+  selectedAt: number;
+  /** Standalone effect, averaged over the seeds. */
+  deltaAvgWait: number;
+};
+
+export type Spread = { min: number; max: number; mean: number };
+
+export type StableResult = {
+  seeds: readonly number[];
+  /** One seed's full ranking, for the lever table. Ranking across seeds is a
+   *  different and larger change; the board labels this as single-seed. */
+  ranking: ExperimentResult;
+  stable: BundleLever[];
+  unstable: BundleLever[];
+  baselineAvgWait: Spread;
+  /** The stable bundle re-measured at every seed. Not the spread of the
+   *  per-seed greedy bundles — those are different bundles, and quoting the
+   *  best of them next to this lever list would credit four levers with a
+   *  seven-lever result. */
+  bundleAvgWait: Spread;
+  bundleServed: Spread;
+};
+
+function spread(values: readonly number[]): Spread {
+  const n = Math.max(1, values.length);
+  return {
+    min: Math.min(...values),
+    max: Math.max(...values),
+    mean: values.reduce((s, v) => s + v, 0) / n,
+  };
+}
+
+export function measureBundle(
+  ids: readonly string[],
+  cal: Calibration,
+  replications: number,
+  seed: number,
+): Metrics {
+  const diffs = INTERVENTIONS.filter((iv) => ids.includes(iv.id)).map((iv) => iv.diff);
+  return meanMetrics(replicate(applyDiffs(FLORIDA_TODAY, diffs), cal, seed, replications));
+}
+
+/** Stability selection. Greedy search over a noisy objective does not reproduce
+ *  across seeds — each accepted lever changes the state for every later round,
+ *  so one marginal call near the boundary forks the whole path. Keeping only the
+ *  levers that survive all but one seed drops that tail. The result is a smaller
+ *  improvement that is actually the same improvement next time. */
+export function stableBundle(
+  results: readonly ExperimentResult[],
+  cal: Calibration,
+  replications: number,
+  seeds: readonly number[],
+): StableResult {
+  const ranking = results[0];
+  if (ranking === undefined) throw new Error("stableBundle needs at least one result");
+
+  const counts = new Map<string, number>();
+  for (const r of results) {
+    for (const id of r.bundle.ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+
+  const threshold = results.length - 1;
+  const levers: BundleLever[] = [];
+  for (const [id, selectedAt] of counts) {
+    const iv = INTERVENTIONS.find((i) => i.id === id);
+    if (iv === undefined) continue;
+    const deltas = results.map(
+      (r) => r.levers.find((l) => l.intervention.id === id)?.deltaAvgWait ?? 0,
+    );
+    levers.push({ intervention: iv, selectedAt, deltaAvgWait: spread(deltas).mean });
+  }
+  levers.sort((a, b) => b.selectedAt - a.selectedAt || a.deltaAvgWait - b.deltaAvgWait);
+
+  const stable = levers.filter((l) => l.selectedAt >= threshold);
+  const ids = stable.map((l) => l.intervention.id);
+  const measured = seeds.map((s) => measureBundle(ids, cal, replications, s));
+
+  return {
+    seeds,
+    ranking,
+    stable,
+    unstable: levers.filter((l) => l.selectedAt < threshold),
+    baselineAvgWait: spread(results.map((r) => r.baseline.avgWaitMinutes)),
+    bundleAvgWait: spread(measured.map((m) => m.avgWaitMinutes)),
+    bundleServed: spread(measured.map((m) => m.served)),
+  };
+}
+
 export function runExperiment(
   cal: Calibration,
   replications: number,
