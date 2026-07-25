@@ -121,9 +121,12 @@ export function Board() {
         bundle only when its paired marginal deltas against the current bundle have an IQR entirely
         below zero <i>and</i> it buys more than 2 minutes; it enters the reproducible bundle only if
         it survives at least {SEEDS.length - 1} of the {SEEDS.length} seeds. The range above is that
-        one bundle re-measured at every seed, not the best seed's own bundle. Every per-transaction
-        service time is a scaled estimate from a single measured 8-minute average, so every lever
-        acting through service time inherits that.
+        one bundle re-measured at every seed. The seeds' own greedy bundles reached{" "}
+        {Math.round(result.greedyAvgWait.min)}–{Math.round(result.greedyAvgWait.max)}m, but that is
+        the spread of the search across bundles of different sizes — the best of them got there with
+        seven levers, so it is not this bundle's range. Every per-transaction service time is a
+        scaled estimate from a single measured 8-minute average, so every lever acting through
+        service time inherits that.
       </p>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginTop: 12 }}>
         <thead>

@@ -145,6 +145,10 @@ export type StableResult = {
    *  seven-lever result. */
   bundleAvgWait: Spread;
   bundleServed: Spread;
+  /** What each seed's own greedy bundle reached. Wider than bundleAvgWait
+   *  because these are different bundles of different sizes — reported as the
+   *  spread of the search, never as this bundle's range. */
+  greedyAvgWait: Spread;
 };
 
 function spread(values: readonly number[]): Spread {
@@ -209,6 +213,7 @@ export function stableBundle(
     baselineAvgWait: spread(results.map((r) => r.baseline.avgWaitMinutes)),
     bundleAvgWait: spread(measured.map((m) => m.avgWaitMinutes)),
     bundleServed: spread(measured.map((m) => m.served)),
+    greedyAvgWait: spread(results.map((r) => r.bundle.metrics.avgWaitMinutes)),
   };
 }
 
