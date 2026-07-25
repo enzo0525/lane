@@ -41,7 +41,6 @@ export function runBooking(
 
   const capture = brokerCapture(policy, cal);
   const scalpedSlots = Math.round(slots * capture);
-  const genuineSlots = slots - scalpedSlots;
   const rate = noShowRate(policy, cal);
 
   const span = cal.closeMinute - cal.openMinute;
@@ -51,28 +50,43 @@ export function runBooking(
   const bookings: Booking[] = [];
   const queue = [...seeking];
 
-  // Brokers take the earliest slots first — sniping the front of the day is the
-  // point. They hold the slot without a real person behind it: the applicant who
-  // could not book is not removed from the day, they fall through to the walk-in
-  // pool, which is exactly how scalping produces the pre-dawn line.
-  for (let i = 0; i < scalpedSlots; i++) {
-    bookings.push({
-      applicantId: `broker-${i}`,
-      slotMinute: slotMinute(i),
-      isScalperHeld: true,
-      willArrive: false,
-    });
+  // Brokers take a scattered sample of slots across the day, not the front of
+  // it: concentrating them at the open creates an appointment desert that
+  // flatters the scalping case (real brokers do prefer mornings, so this is
+  // the conservative assumption). They hold the slot with no real person
+  // behind it — the applicant who could not book is not removed from the day,
+  // they fall through to the walk-in pool, which is how scalping produces the
+  // pre-dawn line.
+  const shuffledIndices = Array.from({ length: slots }, (_, i) => i);
+  for (let i = shuffledIndices.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const a = shuffledIndices[i];
+    const b = shuffledIndices[j];
+    if (a === undefined || b === undefined) continue;
+    shuffledIndices[i] = b;
+    shuffledIndices[j] = a;
   }
+  const brokerIndices = new Set(shuffledIndices.slice(0, scalpedSlots));
 
-  for (let i = 0; i < genuineSlots; i++) {
-    const holder = queue.shift();
-    if (!holder) break;
-    bookings.push({
-      applicantId: holder.id,
-      slotMinute: slotMinute(scalpedSlots + i),
-      isScalperHeld: false,
-      willArrive: rng() >= rate,
-    });
+  let brokerCount = 0;
+  for (let i = 0; i < slots; i++) {
+    if (brokerIndices.has(i)) {
+      bookings.push({
+        applicantId: `broker-${brokerCount++}`,
+        slotMinute: slotMinute(i),
+        isScalperHeld: true,
+        willArrive: false,
+      });
+    } else {
+      const holder = queue.shift();
+      if (!holder) break;
+      bookings.push({
+        applicantId: holder.id,
+        slotMinute: slotMinute(i),
+        isScalperHeld: false,
+        willArrive: rng() >= rate,
+      });
+    }
   }
 
   if (policy.waitlistAutoPromote) {
