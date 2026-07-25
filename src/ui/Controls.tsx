@@ -1,25 +1,27 @@
 import { type Calibration, ESTIMATED_KEYS, SOURCES } from "../engine/calibration.js";
 
-const RANGES: Record<keyof Calibration, [number, number, number]> = {
-  applicantsPerDay: [100, 1500, 25],
-  slotsPerDay: [0, 1000, 20],
-  counters: [2, 40, 1],
-  openMinute: [360, 660, 15],
-  closeMinute: [720, 1200, 15],
-  noShowRate: [0, 0.6, 0.01],
-  scalperShare: [0, 0.8, 0.01],
-  docFailRate: [0, 0.5, 0.01],
-  gateMinutes: [0.2, 4, 0.1],
-  deskMinutes: [0.2, 4, 0.1],
-  paperLoopMinutes: [0, 20, 0.5],
-  preFillMultiplier: [0.3, 1, 0.05],
-  preFillAdoption: [0, 1, 0.05],
-  reminderNoShowMultiplier: [0.3, 1, 0.05],
-  depositNoShowMultiplier: [0.3, 1, 0.05],
-  patienceMeanMinutes: [30, 400, 10],
-  patienceSdMinutes: [10, 200, 5],
-  outageMinutesPerDay: [0, 240, 15],
-};
+type Range = { key: keyof Calibration; min: number; max: number; step: number };
+
+const RANGES: Range[] = [
+  { key: "applicantsPerDay", min: 100, max: 1500, step: 25 },
+  { key: "slotsPerDay", min: 0, max: 1000, step: 20 },
+  { key: "counters", min: 2, max: 40, step: 1 },
+  { key: "openMinute", min: 360, max: 660, step: 15 },
+  { key: "closeMinute", min: 720, max: 1200, step: 15 },
+  { key: "noShowRate", min: 0, max: 0.6, step: 0.01 },
+  { key: "scalperShare", min: 0, max: 0.8, step: 0.01 },
+  { key: "docFailRate", min: 0, max: 0.5, step: 0.01 },
+  { key: "gateMinutes", min: 0.2, max: 4, step: 0.1 },
+  { key: "deskMinutes", min: 0.2, max: 4, step: 0.1 },
+  { key: "paperLoopMinutes", min: 0, max: 20, step: 0.5 },
+  { key: "preFillMultiplier", min: 0.3, max: 1, step: 0.05 },
+  { key: "preFillAdoption", min: 0, max: 1, step: 0.05 },
+  { key: "reminderNoShowMultiplier", min: 0.3, max: 1, step: 0.05 },
+  { key: "depositNoShowMultiplier", min: 0.3, max: 1, step: 0.05 },
+  { key: "patienceMeanMinutes", min: 30, max: 400, step: 10 },
+  { key: "patienceSdMinutes", min: 10, max: 200, step: 5 },
+  { key: "outageMinutesPerDay", min: 0, max: 240, step: 15 },
+];
 
 export function Controls({
   cal,
@@ -30,28 +32,25 @@ export function Controls({
 }) {
   return (
     <div className="sliders">
-      {(Object.keys(RANGES) as Array<keyof Calibration>).map((key) => {
-        const range = RANGES[key];
-        return (
-          <div className="slider" key={key}>
-            <label title={SOURCES[key]}>
-              <span>
-                {key}
-                {ESTIMATED_KEYS.has(key) ? <span className="est">estimate</span> : null}
-              </span>
-              <span>{cal[key]}</span>
-            </label>
-            <input
-              type="range"
-              min={range[0]}
-              max={range[1]}
-              step={range[2]}
-              value={cal[key]}
-              onChange={(e) => onChange({ ...cal, [key]: Number(e.target.value) })}
-            />
-          </div>
-        );
-      })}
+      {RANGES.map(({ key, min, max, step }) => (
+        <div className="slider" key={key}>
+          <label title={SOURCES[key]}>
+            <span>
+              {key}
+              {ESTIMATED_KEYS.has(key) ? <span className="est">estimate</span> : null}
+            </span>
+            <span>{cal[key]}</span>
+          </label>
+          <input
+            type="range"
+            min={min}
+            max={max}
+            step={step}
+            value={cal[key]}
+            onChange={(e) => onChange({ ...cal, [key]: Number(e.target.value) })}
+          />
+        </div>
+      ))}
     </div>
   );
 }
