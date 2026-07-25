@@ -66,7 +66,7 @@ export type Visit = {
   arriveMinute: number;
   state: VisitState;
   counterId: number | null;
-  serviceEndMinute: number | null;
+  serviceMinutes: number | null;
   queuedMinute: number | null;
   doneMinute: number | null;
   outcome: VisitOutcome | null;
