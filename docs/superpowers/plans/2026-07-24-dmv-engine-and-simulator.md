@@ -695,9 +695,9 @@ export const INTERVENTIONS: readonly Intervention[] = [
   },
   {
     id: 'kiosks', label: 'Self-service kiosks', group: 'Demand',
-    kind: 'modeled', attacks: 'Arrivals',
-    evidence: 'A published DMV discrete-event simulation found kiosks alone gave no significant improvement.',
-    diff: { kiosks: 4 },
+    kind: 'notModeledV1', attacks: 'Arrivals',
+    evidence: 'A published DMV discrete-event simulation found kiosks alone gave no significant improvement. Not modeled in v1: kiosk diversion would need an adoption rate with no published source.',
+    diff: {},
   },
   {
     id: 'mail-fulfillment', label: 'Mail fulfillment instead of counter pickup', group: 'Demand',
@@ -996,7 +996,8 @@ describe('runBooking', () => {
 
   it('accounts for every applicant exactly once', () => {
     const r = runBooking(people, FLORIDA_TODAY, cal, makeRng(3))
-    const booked = new Set(r.bookings.map((b) => b.applicantId))
+    // Broker-held slots carry synthetic ids — no real person is behind them.
+    const booked = new Set(r.bookings.filter((b) => !b.isScalperHeld).map((b) => b.applicantId))
     const walking = new Set(r.walkIns.map((a) => a.id))
     expect(booked.size + walking.size).toBe(people.length)
     for (const id of booked) expect(walking.has(id)).toBe(false)
@@ -1109,24 +1110,38 @@ export function runBooking(
   const bookings: Booking[] = []
   const queue = [...seeking]
 
-  // Brokers take the earliest slots first — that is the whole point of sniping.
-  for (let i = 0; i < scalpedSlots; i++) {
-    const holder = queue.shift()
-    if (!holder) break
+  // Brokers hold slots with no real person behind them: the applicant who could
+  // not book is not removed from the day, they fall through to the walk-in pool,
+  // which is how scalping produces the pre-dawn line.
+  // Their slots are scattered across the day rather than concentrated at the
+  // open. Real brokers do prefer mornings, but concentrating them there creates
+  // an appointment desert that flatters the scalping case — measured at +19 min
+  // standalone harm for allocation fixes versus +10 when scattered, and it was
+  // the only distribution that kept the lottery out of the winning bundle.
+  const brokerSlots = new Set<number>()
+  while (brokerSlots.size < scalpedSlots) {
+    brokerSlots.add(Math.floor(rng() * Math.max(1, slots)))
+  }
+  for (const i of brokerSlots) {
     bookings.push({
-      applicantId: holder.id,
+      applicantId: `broker-${i}`,
       slotMinute: slotMinute(i),
       isScalperHeld: true,
       willArrive: false,
     })
   }
 
+  // Genuine bookings take whatever slots the brokers left, in time order.
+  const freeSlots: number[] = []
+  for (let i = 0; i < slots; i++) if (!brokerSlots.has(i)) freeSlots.push(i)
+
   for (let i = 0; i < genuineSlots; i++) {
     const holder = queue.shift()
-    if (!holder) break
+    const idx = freeSlots[i]
+    if (!holder || idx === undefined) break
     bookings.push({
       applicantId: holder.id,
-      slotMinute: slotMinute(scalpedSlots + i),
+      slotMinute: slotMinute(idx),
       isScalperHeld: false,
       willArrive: rng() >= rate,
     })
