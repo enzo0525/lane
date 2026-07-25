@@ -354,7 +354,7 @@ export type Visit = {
   arriveMinute: number
   state: VisitState
   counterId: number | null
-  serviceEndMinute: number | null
+  serviceMinutes: number | null
   queuedMinute: number | null
   doneMinute: number | null
   outcome: VisitOutcome | null
@@ -1176,7 +1176,7 @@ git commit -m "feat: add booking model with scalping, no-shows and waitlist prom
 
 **Interfaces:**
 - Consumes: everything from Tasks 1–5.
-- Produces: `type DayState`, `createDay(applicants, booking, policy, cal, rng): DayState`, `stepDay(state, dtMinutes, policy, cal, rng): DayState`, `runDay(state, policy, cal, rng): DayState`, `serviceMinutes(visit, policy, cal, rng): number`.
+- Produces: `type DayState`, `createDay(applicants, booking, policy, cal, rng): DayState`, `stepDay(state, dtMinutes, policy, cal, rng): DayState`, `runDay(state, policy, cal, rng): DayState`, `computeServiceMinutes(visit, policy, cal, rng): number`.
 
 `stepDay` **mutates and returns the same object** — a day is 540 minutes × 700 people × 20 replications × 24 configurations, and copying state each tick is wasted work. Determinism is preserved because the `Rng` is threaded explicitly and never sourced from globals.
 
@@ -1272,8 +1272,13 @@ describe('runDay', () => {
     const open = simulate(applyDiffs(FLORIDA_TODAY, [{ checkinMode: 'self_serve' }]), 10, {
       counters: 60,
     })
-    const served = (s: typeof gated) => s.done.filter((v) => v.outcome === 'served').length
-    expect(served(open)).toBeGreaterThan(served(gated) * 1.5)
+    const count = (s: typeof gated, outcome: string) =>
+      s.done.filter((v) => v.outcome === outcome).length
+    // Removing the serial gate should mostly stop people giving up in line.
+    // Served rises too, but less sharply: survivors now reach a counter and
+    // fail the document check there instead, which is the case for pre-clearance.
+    expect(count(gated, 'abandoned')).toBeGreaterThan(count(open, 'abandoned') * 3)
+    expect(count(open, 'served')).toBeGreaterThan(count(gated, 'served'))
   })
 
   it('turns document failures away sooner when checked at the door', () => {
@@ -1292,8 +1297,8 @@ describe('runDay', () => {
     const pre = simulate(applyDiffs(FLORIDA_TODAY, [{ preFilledForms: true, mustStartOnline: true }]),
       12, { counters: 40, applicantsPerDay: 200 })
     const meanService = (s: typeof base) => {
-      const served = s.done.filter((v) => v.outcome === 'served' && v.serviceEndMinute !== null)
-      return served.reduce((sum, v) => sum + (v.serviceEndMinute ?? 0), 0) / served.length
+      const served = s.done.filter((v) => v.outcome === 'served' && v.serviceMinutes !== null)
+      return served.reduce((sum, v) => sum + (v.serviceMinutes ?? 0), 0) / served.length
     }
     expect(meanService(pre)).toBeLessThan(meanService(base))
   })
@@ -1330,7 +1335,7 @@ export type DayState = {
   outage: { startMinute: number; endMinute: number } | null
 }
 
-export function serviceMinutes(v: Visit, policy: Policy, cal: Calibration, rng: Rng): number {
+export function computeServiceMinutes(v: Visit, policy: Policy, cal: Calibration, rng: Rng): number {
   let m = BASE_SERVICE_MINUTES[v.txType]
   if (v.usedPreFill) m *= cal.preFillMultiplier
   if (!policy.paperlessDocs) m += cal.paperLoopMinutes
@@ -1381,7 +1386,7 @@ export function createDay(
       arriveMinute,
       state: 'pending',
       counterId: null,
-      serviceEndMinute: null,
+      serviceMinutes: null,
       queuedMinute: null,
       doneMinute: null,
       outcome: null,
@@ -1550,8 +1555,8 @@ export function stepDay(
       if (!v) continue
       v.state = 'atCounter'
       v.counterId = c.id
-      const dur = serviceMinutes(v, policy, cal, rng)
-      v.serviceEndMinute = dur
+      const dur = computeServiceMinutes(v, policy, cal, rng)
+      v.serviceMinutes = dur
       c.visitId = v.id
       c.freeAtMinute = s.minute + dur
     }
@@ -1728,7 +1733,7 @@ export function computeMetrics(s: DayState, cal: Calibration): Metrics {
   const waits = served.map(waitMinutes).sort((a, b) => a - b)
   const total = waits.reduce((sum, w) => sum + w, 0)
 
-  const serviceTotal = served.reduce((sum, v) => sum + (v.serviceEndMinute ?? 0), 0)
+  const serviceTotal = served.reduce((sum, v) => sum + (v.serviceMinutes ?? 0), 0)
   const capacity = cal.counters * (cal.closeMinute - cal.openMinute)
 
   return {
