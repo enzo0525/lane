@@ -1,6 +1,6 @@
 import { runBooking } from "./booking.js";
 import { type Calibration, ESTIMATED_KEYS } from "./calibration.js";
-import { createDay, runDay } from "./day.js";
+import { createDay, type DayState, runDay } from "./day.js";
 import { generateDemand } from "./demand.js";
 import { computeMetrics, type Metrics } from "./metrics.js";
 import {
@@ -10,7 +10,7 @@ import {
   type Intervention,
   type Policy,
 } from "./policy.js";
-import { makeRng } from "./rng.js";
+import { makeRng, type Rng } from "./rng.js";
 
 export type LeverResult = {
   intervention: Intervention;
@@ -18,6 +18,11 @@ export type LeverResult = {
   deltaAvgWait: number;
   iqrAvgWait: [number, number];
   measurable: boolean;
+  /** The same IQR-straddles-zero test, applied to the other outcomes the board
+   *  reports. A lever can be unmeasurable on wait and decisive on these. */
+  measurableP90: boolean;
+  measurableTurnedAway: boolean;
+  measurablePeakLine: boolean;
   dependsOnEstimate: boolean;
 };
 
@@ -30,10 +35,9 @@ export type ExperimentResult = {
 /** Which calibration keys each intervention's effect flows through. A lever whose
  *  effect rides on an estimated number gets marked in the UI. */
 const LEVER_PARAMS: Record<string, Array<keyof Calibration>> = {
-  "online-eligible": ["applicantsPerDay"],
-  "must-start-online": ["docFailRate"],
-  kiosks: ["applicantsPerDay"],
-  "mail-fulfillment": [],
+  "online-eligible": ["applicantsPerDay", "onlineEligibleShare"],
+  "must-start-online": ["docFailRate", "preClearanceRate"],
+  "mail-fulfillment": ["mailFulfillmentMinutes"],
   lottery: ["scalperShare", "slotsPerDay"],
   "identity-bound": ["scalperShare", "slotsPerDay"],
   waitlist: ["noShowRate", "slotsPerDay"],
@@ -47,16 +51,26 @@ const LEVER_PARAMS: Record<string, Array<keyof Calibration>> = {
   prefill: ["preFillMultiplier", "preFillAdoption"],
   paperless: ["paperLoopMinutes"],
   "skill-routing": [],
-  "cross-trained": [],
-  "tap-to-pay": [],
+  "cross-trained": ["crossTrainedShare"],
+  "tap-to-pay": ["tapToPayMinutes"],
   "offline-checkin": ["outageMinutesPerDay"],
 };
 
-export function runPolicy(policy: Policy, cal: Calibration, seed: number): Metrics {
+/** The one seeding scheme. The live simulator uses it too, so both surfaces
+ *  report the same day for the same policy. Offsets are far apart because
+ *  near-adjacent LCG seeds produce correlated streams. */
+export function buildDay(policy: Policy, cal: Calibration, seed: number): DayState {
   const people = generateDemand(makeRng(seed), cal);
   const booking = runBooking(people, policy, cal, makeRng(seed + 10_007));
-  const day = createDay(people, booking, policy, cal, makeRng(seed + 20_011));
-  return computeMetrics(runDay(day, policy, cal, makeRng(seed + 30_013)), cal);
+  return createDay(people, booking, policy, cal, makeRng(seed + 20_011));
+}
+
+export function dayRng(seed: number): Rng {
+  return makeRng(seed + 30_013);
+}
+
+export function runPolicy(policy: Policy, cal: Calibration, seed: number): Metrics {
+  return computeMetrics(runDay(buildDay(policy, cal, seed), policy, cal, dayRng(seed)), cal);
 }
 
 function meanMetrics(runs: readonly Metrics[]): Metrics {
@@ -81,6 +95,28 @@ function quartiles(values: readonly number[]): [number, number] {
   return [at(0.25), at(0.75)];
 }
 
+/** Paired per-replication deltas of one metric against a reference set of runs.
+ *  Pairing is what makes 12-20 replications enough: both arms see the same
+ *  people, so the shared day-to-day variance cancels. */
+function deltaIqr(
+  runs: readonly Metrics[],
+  reference: readonly Metrics[],
+  f: (m: Metrics) => number,
+): [number, number] {
+  return quartiles(
+    runs.map((m, i) => {
+      const r = reference[i];
+      return f(m) - (r === undefined ? 0 : f(r));
+    }),
+  );
+}
+
+/** The project's one honesty test: an effect counts only if the middle half of
+ *  the paired deltas sits entirely on one side of zero. */
+function measurableFrom(iqr: readonly [number, number]): boolean {
+  return !(iqr[0] <= 0 && iqr[1] >= 0);
+}
+
 function replicate(policy: Policy, cal: Calibration, seed: number, reps: number): Metrics[] {
   return Array.from({ length: reps }, (_, r) => runPolicy(policy, cal, seed + r * 101));
 }
@@ -103,18 +139,24 @@ export function runExperiment(
         deltaAvgWait: 0,
         iqrAvgWait: [0, 0],
         measurable: false,
+        measurableP90: false,
+        measurableTurnedAway: false,
+        measurablePeakLine: false,
         dependsOnEstimate,
       };
     }
     const runs = replicate(applyDiffs(FLORIDA_TODAY, [iv.diff]), cal, seed, replications);
-    const deltas = runs.map((m, i) => m.avgWaitMinutes - (baseRuns[i]?.avgWaitMinutes ?? 0));
-    const iqr = quartiles(deltas);
+    const mean = meanMetrics(runs);
+    const iqr = deltaIqr(runs, baseRuns, (m) => m.avgWaitMinutes);
     return {
       intervention: iv,
-      mean: meanMetrics(runs),
-      deltaAvgWait: meanMetrics(runs).avgWaitMinutes - baseline.avgWaitMinutes,
+      mean,
+      deltaAvgWait: mean.avgWaitMinutes - baseline.avgWaitMinutes,
       iqrAvgWait: iqr,
-      measurable: !(iqr[0] <= 0 && iqr[1] >= 0),
+      measurable: measurableFrom(iqr),
+      measurableP90: measurableFrom(deltaIqr(runs, baseRuns, (m) => m.p90WaitMinutes)),
+      measurableTurnedAway: measurableFrom(deltaIqr(runs, baseRuns, (m) => m.turnedAwayDocs)),
+      measurablePeakLine: measurableFrom(deltaIqr(runs, baseRuns, (m) => m.peakOutsideLine)),
       dependsOnEstimate,
     };
   });
@@ -124,27 +166,38 @@ export function runExperiment(
     return a.deltaAvgWait - b.deltaAvgWait;
   });
 
-  // Greedy forward selection. Stops once a lever buys less than 2 minutes,
-  // which is what exposes redundant levers fixing the same bottleneck.
+  // Greedy forward selection. A candidate must clear both bars: its paired
+  // marginal deltas against the current bundle must have an IQR entirely below
+  // zero — the same test the standalone ranking uses — and the mean gain must
+  // beat 2 minutes. The point estimate alone is smaller than the replication
+  // noise, so accepting on it made the whole bundle seed-dependent.
   const chosen: string[] = [];
   const diffs: Array<(typeof INTERVENTIONS)[number]["diff"]> = [];
   let current = baseline;
+  let currentRuns = baseRuns;
   const candidates = levers.filter((l) => l.measurable).map((l) => l.intervention);
 
   for (;;) {
-    let best: { iv: Intervention; metrics: Metrics; gain: number } | null = null;
+    let best: { iv: Intervention; runs: Metrics[]; metrics: Metrics; gain: number } | null = null;
     for (const iv of candidates) {
       if (chosen.includes(iv.id)) continue;
-      const trial = meanMetrics(
-        replicate(applyDiffs(FLORIDA_TODAY, [...diffs, iv.diff]), cal, seed, replications),
+      const runs = replicate(
+        applyDiffs(FLORIDA_TODAY, [...diffs, iv.diff]),
+        cal,
+        seed,
+        replications,
       );
-      const gain = current.avgWaitMinutes - trial.avgWaitMinutes;
-      if (best === null || gain > best.gain) best = { iv, metrics: trial, gain };
+      if (deltaIqr(runs, currentRuns, (m) => m.avgWaitMinutes)[1] >= 0) continue;
+      const metrics = meanMetrics(runs);
+      const gain = current.avgWaitMinutes - metrics.avgWaitMinutes;
+      if (gain < 2) continue;
+      if (best === null || gain > best.gain) best = { iv, runs, metrics, gain };
     }
-    if (best === null || best.gain < 2) break;
+    if (best === null) break;
     chosen.push(best.iv.id);
     diffs.push(best.iv.diff);
     current = best.metrics;
+    currentRuns = best.runs;
   }
 
   return {
