@@ -2701,7 +2701,9 @@ export function Board() {
                 {chosen.has(l.intervention.id) ? '★ ' : ''}{l.intervention.label}
               </td>
               <td style={{ color: '#8b9bb0' }}>{l.intervention.group}</td>
-              <td className={l.deltaAvgWait < 0 ? 'good' : 'bad'}>
+              {/* Only colour a row that actually measured something — an unmeasurable
+                  row means no data, and red would read as harm. */}
+              <td className={l.measurable ? (l.deltaAvgWait < 0 ? 'good' : 'bad') : undefined}>
                 {l.measurable ? fmt(l.deltaAvgWait) : '—'}
               </td>
               <td style={{ color: '#8b9bb0' }}>
@@ -2713,7 +2715,12 @@ export function Board() {
               <td style={{ color: '#8b9bb0' }}>
                 {!l.measurable && l.intervention.kind === 'notModeledV1' ? 'not modeled in v1' : null}
                 {!l.measurable && l.intervention.kind === 'reportingOnly' ? 'changes no queue dynamics' : null}
-                {!l.measurable && l.intervention.kind === 'modeled' ? 'no measurable effect' : null}
+                {/* policyModeled measures the same way modeled does, so it needs the
+                    same note — omitting it renders a dash with no explanation at all. */}
+                {!l.measurable &&
+                (l.intervention.kind === 'modeled' || l.intervention.kind === 'policyModeled')
+                  ? 'no measurable effect'
+                  : null}
                 {l.dependsOnEstimate ? <span className="est">rests on an estimate</span> : null}
               </td>
             </tr>
