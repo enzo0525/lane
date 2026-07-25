@@ -763,9 +763,9 @@ export const INTERVENTIONS: readonly Intervention[] = [
   },
   {
     id: 'onsite-checkin', label: 'On-site-only check-in with a grace window', group: 'Front door',
-    kind: 'modeled', attacks: 'Ghost calls',
-    evidence: 'Texas: remote check-in made waits worse because people were called while still at home and had to be requeued.',
-    diff: { onsiteOnlyCheckin: true },
+    kind: 'reportingOnly', attacks: 'Ghost calls',
+    evidence: 'Texas: remote check-in made waits worse because people were called while still at home and had to be requeued. Florida already checks in on site, so this is a constraint on the redesign rather than an improvement to measure.',
+    diff: {},
   },
   {
     id: 'triage-at-booking', label: 'Triage moved to booking time', group: 'Front door',
