@@ -2437,6 +2437,7 @@ export function Lab() {
 
   useEffect(() => {
     let raf = 0
+    let frames = 0
     const planL = makeFloorPlan(20, 44, 418, 224, cal.counters)
     const planR = makeFloorPlan(478, 44, 418, 224, cal.counters)
     const rngL = makeRng(777)
@@ -2475,7 +2476,10 @@ export function Lab() {
         drawUtilBars(gc, { x: 786, y: 24, w: 110, h: 108 }, w.right.counters, '#7ee081')
       }
 
-      setTick((t) => (t + 1) % 1_000_000)
+      // Canvas repaints every frame on its own; React only drives the KPI strip,
+      // so re-render at ~4Hz instead of 60.
+      frames += 1
+      if (frames % 15 === 0) setTick((t) => (t + 1) % 1_000_000)
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
