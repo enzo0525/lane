@@ -122,8 +122,10 @@ export function drawOffice(
   g.fillText(label, x, y - 14);
   g.font = "11px ui-monospace, monospace";
   g.fillStyle = "#8b9bb0";
+  // Dots overlap once a region is past capacity, so these counts are the only
+  // exact reading of queue size the renderer gives.
   g.fillText(
-    `${state.outsideLine.length} outside   ${state.waiting.length} waiting`,
+    `${state.outsideLine.length} outside   ${state.checkinLine.length} checking in   ${state.waiting.length} waiting`,
     x,
     y + h + 18,
   );

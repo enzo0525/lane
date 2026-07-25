@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { runBooking } from "../engine/booking.js";
 import { type Calibration, DEFAULT_CALIBRATION } from "../engine/calibration.js";
-import { createDay, type DayState, stepDay } from "../engine/day.js";
-import { generateDemand } from "../engine/demand.js";
+import { type DayState, stepDay } from "../engine/day.js";
+import { buildDay, dayRng } from "../engine/experiment.js";
 import { computeMetrics } from "../engine/metrics.js";
 import { applyDiffs, FLORIDA_TODAY, INTERVENTIONS, type Policy } from "../engine/policy.js";
-import { makeRng } from "../engine/rng.js";
 import { drawLineChart, drawUtilBars } from "../sim/charts.js";
 import { makeFloorPlan } from "../sim/layout.js";
 import { type Dot, drawOffice, stepDots, syncDots } from "../sim/render.js";
 import { Controls } from "./Controls.js";
 
+const SEED = 1;
+
+/** The redesign as it was designed, before anything was measured. Deliberately
+ *  not the greedily-selected bundle the Interventions tab reports — this is the
+ *  hypothesis the measurement was built to test, kept so the two can disagree. */
 const BUNDLE_IDS = [
   "prefill",
   "must-start-online",
@@ -30,12 +33,6 @@ const NEW_SYSTEM: Policy = applyDiffs(
 
 const SPEEDS = [2, 6, 15, 40] as const;
 
-function build(policy: Policy, cal: Calibration, seed: number): DayState {
-  const people = generateDemand(makeRng(seed), cal);
-  const booking = runBooking(people, policy, cal, makeRng(seed + 1));
-  return createDay(people, booking, policy, cal, makeRng(seed + 2));
-}
-
 type WorldState = {
   left: DayState;
   right: DayState;
@@ -47,8 +44,8 @@ type WorldState = {
 
 function buildWorld(cal: Calibration): WorldState {
   return {
-    left: build(FLORIDA_TODAY, cal, 1),
-    right: build(NEW_SYSTEM, cal, 1),
+    left: buildDay(FLORIDA_TODAY, cal, SEED),
+    right: buildDay(NEW_SYSTEM, cal, SEED),
     dotsL: new Map(),
     dotsR: new Map(),
     histL: [],
@@ -90,8 +87,8 @@ export function Lab() {
     let accMinutes = 0;
     const planL = makeFloorPlan(20, 44, 418, 224, cal.counters);
     const planR = makeFloorPlan(478, 44, 418, 224, cal.counters);
-    const rngL = makeRng(777);
-    const rngR = makeRng(778);
+    const rngL = dayRng(SEED);
+    const rngR = dayRng(SEED);
 
     const frame = (timeMs: number): void => {
       // First call has no prior timestamp to diff against — prime it and bail.
@@ -174,6 +171,7 @@ export function Lab() {
   const mR = computeMetrics(w.right, cal);
   const fmt = (m: number): string =>
     m < 60 ? `${Math.round(m)}m` : `${Math.floor(m / 60)}h ${Math.round(m % 60)}m`;
+  const pct = (s: number): string => `${Math.round(s * 100)}%`;
   const displayMinute = Math.min(w.left.minute, cal.closeMinute);
   const hh = Math.floor(displayMinute / 60);
   const mm = Math.floor(displayMinute % 60);
@@ -211,6 +209,13 @@ export function Lab() {
       </div>
       <canvas ref={canvas} width={916} height={300} />
       <canvas ref={chart} width={916} height={150} />
+      <p style={{ color: "#5d6c7e", fontSize: 12, margin: "8px 0 0" }}>
+        The right-hand office is the <b>designed</b> redesign — the nine levers picked before
+        anything was measured, including two (waitlist auto-promotion, identity-bound booking) that
+        measured as individually harmful to average wait. It is not the measured-optimal bundle; the
+        Interventions tab reports what the replicated experiment actually selected. One seed, one
+        day, no variance — the numbers below will move if you change the seed or the sliders.
+      </p>
       <div className="kpis">
         <div className="kpi">
           <div className="k">Avg wait</div>
@@ -242,6 +247,22 @@ export function Lab() {
             <span className="bad">{mL.turnedAwayDocs}</span>
             <span className="arrow">→</span>
             <span className="good">{mR.turnedAwayDocs}</span>
+          </div>
+        </div>
+        <div className="kpi">
+          <div className="k">Gave up and left</div>
+          <div className="vs">
+            <span className="bad">{mL.abandoned}</span>
+            <span className="arrow">→</span>
+            <span className="good">{mR.abandoned}</span>
+          </div>
+        </div>
+        <div className="kpi">
+          <div className="k">Served under 15m</div>
+          <div className="vs">
+            <span className="bad">{pct(mL.under15Share)}</span>
+            <span className="arrow">→</span>
+            <span className="good">{pct(mR.under15Share)}</span>
           </div>
         </div>
       </div>
